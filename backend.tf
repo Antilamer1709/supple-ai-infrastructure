@@ -119,6 +119,23 @@ resource "aws_iam_role_policy_attachment" "beanstalk_service" {
   policy_arn = each.value
 }
 
+# Beanstalk reads the notification topic's attributes whenever it re-applies the environment's
+# configuration (managed platform updates included). The managed policies don't grant it, and
+# without it the update fails with "not authorized to perform: SNS:GetTopicAttributes".
+data "aws_iam_policy_document" "beanstalk_service_alerts" {
+  statement {
+    sid       = "ReadAlertTopic"
+    actions   = ["sns:GetTopicAttributes"]
+    resources = [aws_sns_topic.alerts.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "beanstalk_service_alerts" {
+  name   = "alert-topic"
+  role   = aws_iam_role.beanstalk_service.id
+  policy = data.aws_iam_policy_document.beanstalk_service_alerts.json
+}
+
 # --- Application versions ----------------------------------------------------
 
 resource "aws_s3_bucket" "artifacts" {

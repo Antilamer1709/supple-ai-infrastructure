@@ -479,6 +479,10 @@ and calls the API as `/api`. In Terraform:
   This happened once, when the notifications moved from Beanstalk's own topic to
   `supple-ai-prod-alerts`. Beanstalk applied the new settings anyway. Run `terraform apply`
   again; it only creates what the failed run skipped.
+- **A managed platform update emails "Failed to deploy configuration" and `Service:AmazonSNS, Message:User: …beanstalk-service… is not authorized to perform: SNS:GetTopicAttributes`.**
+  The Beanstalk service role lacks read access to the alert topic (the `alert-topic` policy in
+  `backend.tf`). The running app is unaffected, but the update isn't applied. Run
+  `terraform apply`; the next weekly update window then succeeds.
 - **The app's Users screen shows "The user directory is unavailable".** The backend got an error
   from Cognito; the cause is in the app log. Usually the instance role lacks
   `cognito-idp:ListUsers`/`ListUsersInGroup` (the `ReadUserPool` statement in `backend.tf`), so
