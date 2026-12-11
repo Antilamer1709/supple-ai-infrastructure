@@ -487,6 +487,9 @@ and calls the API as `/api`. In Terraform:
   from Cognito; the cause is in the app log. Usually the instance role lacks
   `cognito-idp:ListUsers`/`ListUsersInGroup` (the `ReadUserPool` statement in `backend.tf`), so
   run `terraform apply`. No restart is needed; the next request uses the new permission.
+- **Deleting an account (the app's or the Users screen's) fails with "The user directory is
+  unavailable".** Same cause for `cognito-idp:AdminDeleteUser` (the `DeleteUserPoolUsers`
+  statement in `backend.tf`). Run `terraform apply`, then delete again.
 - **The dashboard's "Registered users" tile shows a dash.** Same cause for
   `cognito-idp:DescribeUserPool`, which the same statement grants; the rest of the dashboard
   still loads. Run `terraform apply`.

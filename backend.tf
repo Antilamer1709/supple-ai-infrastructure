@@ -52,6 +52,14 @@ data "aws_iam_policy_document" "backend_instance" {
     resources = [aws_cognito_user_pool.main.arn]
   }
 
+  # Account deletion (the app's "delete my account" and the Users screen's Delete) removes the
+  # user from the pool. Nothing else in the pool may be changed.
+  statement {
+    sid       = "DeleteUserPoolUsers"
+    actions   = ["cognito-idp:AdminDeleteUser"]
+    resources = [aws_cognito_user_pool.main.arn]
+  }
+
   # Admins upload and remove catalog images (media.tf); the media distribution serves them,
   # so the app never reads the objects back
   statement {
