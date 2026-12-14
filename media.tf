@@ -4,6 +4,10 @@
 # immutable", so a key's content never changes and no invalidation is ever needed. A replaced
 # or deleted image can stay in edge caches until evicted, which is fine for catalog pictures.
 #
+# The bucket also holds email/logo-<hash>.png, the verification email's logo. email.tf uploads it
+# (not the backend); its key changes with its content, like the backend's UUID keys, so the same
+# immutable caching applies.
+#
 # A separate distribution rather than a path on the app's: the app distribution's 404 →
 # index.html rule applies to every path, and its same-origin API setup stays untouched.
 # The browser loads <img> from another origin without CORS, so the bucket has no CORS rules.

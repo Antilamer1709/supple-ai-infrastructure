@@ -43,11 +43,25 @@ resource "aws_cognito_user_pool" "main" {
     email_sending_account = "COGNITO_DEFAULT"
   }
 
+  # The code email's subject and HTML body come from email.tf (docs/verification-email.md)
   verification_message_template {
     default_email_option = "CONFIRM_WITH_CODE"
+    email_subject        = local.verification_email_subject
+    email_message        = local.verification_email_message
   }
 
   mfa_configuration = "OFF"
+
+  lifecycle {
+    precondition {
+      condition     = length(split("{####}", local.verification_email_message)) == 2
+      error_message = "The verification email must contain the {####} code placeholder exactly once."
+    }
+    precondition {
+      condition     = length(local.verification_email_message) <= 20000
+      error_message = "The verification email is longer than Cognito's 20,000-character limit."
+    }
+  }
 }
 
 # The backend maps every group to ROLE_<GROUP> and requires ROLE_ADMIN for /api/internal/**,
