@@ -17,6 +17,6 @@ It's the instance role's only write on the pool. The backend finds the account's
 - **Sign-in.** Cognito stops refreshing the deleted account's tokens at once, but the backend validates access tokens on its own, so one already issued keeps working until it expires (at most 60 minutes, the app clients' access-token lifetime in `cognito.tf`). The same delay applies when someone is removed from the `admin` group.
 - **Re-registration.** The same email or Google account can sign up again right away and gets a new `sub`.
 - **Logs.** Request log lines carry the user's `sub` (`userSub`). They aren't scrubbed; the Beanstalk log group expires them after 30 days (`RetentionInDays` in `backend.tf`).
-- **Database backups.** RDS automated backups still contain the erased answers until they age out after `db_backup_retention_days` (1 day by default). The final snapshot taken on `terraform destroy` isn't expired automatically.
+- **Database backups.** RDS automated backups still contain the erased answers and age estimate until they age out after `db_backup_retention_days` (1 day by default). The final snapshot taken on `terraform destroy` isn't expired automatically.
 
 The [troubleshooting guide](../README.md#troubleshooting-the-first-apply) covers a missing permission.
