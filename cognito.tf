@@ -2,8 +2,8 @@ locals {
   google_enabled = var.google_client_id != "" && var.google_client_secret != ""
 }
 
-# One pool for admins and regular users. Anyone can sign up; admins are the members
-# of the "admin" group, added by hand in the AWS console.
+# One pool for admins and regular users. Anyone can sign up; superadmin membership
+# is console-only, and super admins manage the admin group from the back office.
 resource "aws_cognito_user_pool" "main" {
   name           = local.name
   user_pool_tier = "ESSENTIALS"
@@ -70,6 +70,14 @@ resource "aws_cognito_user_group" "admin" {
   name         = "admin"
   user_pool_id = aws_cognito_user_pool.main.id
   description  = "Back-office administrators"
+}
+
+# ROLE_SUPERADMIN includes admin access, so the name must be exactly superadmin.
+# Terraform never manages its members; membership is console-only.
+resource "aws_cognito_user_group" "superadmin" {
+  name         = "superadmin"
+  user_pool_id = aws_cognito_user_pool.main.id
+  description  = "Back-office super admins: manage who is an admin. Members are added by hand in the console"
 }
 
 # Google's built-in social provider (not a generic OIDC one: those get only 50 free monthly users)

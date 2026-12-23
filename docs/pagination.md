@@ -9,10 +9,10 @@ The backend instance role has a `ReadUserPool` policy statement scoped to the ap
 | Permission                     | Purpose                                                                  |
 | ------------------------------ | ------------------------------------------------------------------------ |
 | `cognito-idp:ListUsers`        | Read account pages and support directory lookups.                        |
-| `cognito-idp:ListUsersInGroup` | Read members of the `admin` group.                                       |
+| `cognito-idp:ListUsersInGroup` | Read members of both `admin` and `superadmin` groups.                                       |
 | `cognito-idp:DescribeUserPool` | Read the pool's estimated user count for the dashboard; paging skips it. |
 
-Reading the admin group once supports a user-page cost that does not grow with each displayed account. The `admin` group is managed in the same Terraform configuration. The configured issuer identifies the pool and region.
+Reading each role group once supports a user-page cost that does not grow with each displayed account. Both groups are managed in the same Terraform configuration. The configured issuer identifies the pool and region.
 
 ## API request routing
 

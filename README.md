@@ -36,8 +36,8 @@ cross-origin without CORS, and the backend builds their URLs from `SUPPLE_MEDIA_
 |---|---|
 | `network.tf` | VPC (2 AZs, public + private subnets, no NAT gateway); security groups: instance accepts port 80 only from CloudFront's managed prefix list, database accepts 5432 only from the instance |
 | `database.tf` | RDS PostgreSQL 16 (`db.t4g.micro`, 20 GiB gp3, encrypted, private, deletion protection, final snapshot); master password managed by RDS in Secrets Manager, with automatic rotation turned off |
-| `cognito.tf` | User pool (email sign-in, self sign-up, deletion protection), `admin` group, optional Google provider, the back-office app client (code flow + PKCE), the mobile app client (code flow + PKCE and native sign-in, `formulated://` redirects), Managed Login domain and default branding for both clients |
-| `backend.tf` | Beanstalk application + single-instance environment (Corretto 25, enhanced health, managed platform updates, CloudWatch logs, notifications through the alerts topic), IAM roles (the instance role may read the database secret, the app versions and, for the admin Users screen and the dashboard, the user pool's users and size, and may publish its own metrics and write catalog images), artifacts bucket for app versions |
+| `cognito.tf` | User pool (email sign-in, self sign-up, deletion protection), `admin` and `superadmin` groups, optional Google provider, the back-office app client (code flow + PKCE), the mobile app client (code flow + PKCE and native sign-in, `formulated://` redirects), Managed Login domain and default branding for both clients |
+| `backend.tf` | Beanstalk application + single-instance environment (Corretto 25, enhanced health, managed platform updates, CloudWatch logs, notifications through the alerts topic), IAM roles (the instance role may read the database secret, the app versions and, for the admin Users screen and the dashboard, the user pool's users and size, delete accounts and manage the admin group, and may publish its own metrics and write catalog images), artifacts bucket for app versions |
 | `frontend.tf` | Private S3 bucket, CloudFront distribution with OAC, `/api/*` routed to Beanstalk, 404 → `index.html` for Angular routes |
 | `media.tf` | Private S3 bucket for catalog images (`ingredients/`, …) and the verification email's logo (`email/`), and its own CloudFront distribution with OAC: stable, unsigned, year-long cached URLs, no custom error responses |
 | `email.tf` | The code email Cognito sends (sign-up, resent code, email change, password reset): Polish HTML template with light/dark designs from `email/`, and its logo uploaded to the media bucket ([docs/verification-email.md](docs/verification-email.md)) |
@@ -192,10 +192,10 @@ bucket keeps every earlier version for 90 days.
     scripts/deploy-frontend.sh
     ```
 
-11. **Make yourself an admin.** Open `terraform output -raw cloudfront_url`, choose **Sign up**,
+11. **Make yourself a super admin.** Open `terraform output -raw cloudfront_url`, choose **Sign up**,
     and confirm the emailed code. You'll see "Access Denied" because you're not an admin yet. In
-    the AWS console go to Amazon Cognito → User pools → `supple-ai-prod` → Groups → `admin` →
-    **Add user to group**. Then log out of the app and back in.
+    the AWS console go to Amazon Cognito → User pools → `supple-ai-prod` → Groups → `superadmin` →
+    **Add user to group**. Admin access is included; membership is console-only. Then log out of the app and back in. See [admin roles](docs/admin-roles.md).
 
 12. **Check the monitoring.** Wait about 15 minutes after the backend deploy, then follow
     [docs/monitoring.md, "After the first apply with monitoring"](docs/monitoring.md#after-the-first-apply-with-monitoring).
@@ -265,8 +265,8 @@ deploy scripts expect the other two repos next to this one:
 
 8. **Deploy** when you have app changes; see [Deploying](#deploying).
 
-9. **For admin access in the app,** sign up and ask an existing admin to add you to the `admin`
-   group (A step 11).
+9. **For admin access in the app,** sign up and ask a super admin to make you an admin
+   on the Users screen (A step 11 explains the initial super admin).
 
 ## Deploying
 
@@ -297,7 +297,7 @@ Swagger UI is public, at `<cloudfront_url>/api/swagger-ui.html`. Its server URL 
 "Try it out" calls the same CloudFront address. To call protected endpoints, click **Authorize**
 and paste an access token. To get one, sign in to the app, open the browser's developer tools
 → Application → Session storage → the app's address, and copy `authnResult.access_token`.
-Admin endpoints need a user in the `admin` group.
+Admin endpoints need a user in the `admin` or `superadmin` group; changing admin membership requires `superadmin`.
 
 ## Google sign-in
 
@@ -324,7 +324,7 @@ unmapped. The app needs no change either way.
 
 The secret is also stored in the Terraform state, which sits in the encrypted, private state
 bucket. A person who signs up with a password and later uses Google with the same email ends up
-as two separate Cognito users, so add the account you actually use to `admin`.
+as two separate Cognito users, so use the account you actually use for admin or super admin access.
 
 ## Mobile app
 
@@ -491,6 +491,9 @@ and calls the API as `/api`. In Terraform:
 - **Deleting an account (the app's or the Users screen's) fails with "The user directory is
   unavailable".** Same cause for `cognito-idp:AdminDeleteUser` (the `DeleteUserPoolUsers`
   statement in `backend.tf`). Run `terraform apply`, then delete again.
+- **Making or removing an admin fails with "The user directory is unavailable".** Check the
+  `ManageAdminGroup` statement in `backend.tf` (`AdminAddUserToGroup` / `AdminRemoveUserFromGroup`).
+  Run `terraform apply` to grant the instance role those permissions, then retry.
 - **The dashboard's "Registered users" tile shows a dash.** Same cause for
   `cognito-idp:DescribeUserPool`, which the same statement grants; the rest of the dashboard
   still loads. Run `terraform apply`.
@@ -507,4 +510,4 @@ The database and the user pool have deletion protection, so `terraform destroy` 
 
 ## Pagination infrastructure
 
-The backend instance role reads the configured Cognito pool with `ListUsers` and its admin group with `ListUsersInGroup`. CloudFront forwards API query parameters with caching disabled. See [Pagination infrastructure](docs/pagination.md) for the permission scope and request-routing decisions.
+The backend instance role reads the configured Cognito pool with `ListUsers` and both role groups with `ListUsersInGroup`. CloudFront forwards API query parameters with caching disabled. See [Pagination infrastructure](docs/pagination.md) for the permission scope and request-routing decisions.

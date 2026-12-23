@@ -43,7 +43,7 @@ data "aws_iam_policy_document" "backend_instance" {
     resources = ["${aws_s3_bucket.artifacts.arn}/*"]
   }
 
-  # Users reads one provider page and the admin group's members (a handful of accounts);
+  # Users reads one provider page and both role groups' members (a handful of accounts);
   # the audit log looks one account up by sub the same way, and the dashboard reads the
   # pool's estimated user count
   statement {
@@ -53,10 +53,18 @@ data "aws_iam_policy_document" "backend_instance" {
   }
 
   # Account deletion (the app's "delete my account" and the Users screen's Delete) removes the
-  # user from the pool. Nothing else in the pool may be changed.
+  # user from the pool. Admin membership writes are granted separately below.
   statement {
     sid       = "DeleteUserPoolUsers"
     actions   = ["cognito-idp:AdminDeleteUser"]
+    resources = [aws_cognito_user_pool.main.arn]
+  }
+
+  # Super admins manage admin access from Users. IAM has no group condition for these
+  # actions: backend code names only admin, keeping superadmin membership console-only.
+  statement {
+    sid       = "ManageAdminGroup"
+    actions   = ["cognito-idp:AdminAddUserToGroup", "cognito-idp:AdminRemoveUserFromGroup"]
     resources = [aws_cognito_user_pool.main.arn]
   }
 

@@ -1,6 +1,6 @@
 # Account deletion
 
-A user can delete their own account from the mobile app, and an admin can delete any account from the back office's Users screen. Either way the backend erases the user's onboarding answers and removes the account from the Cognito user pool. The API contract and what is kept are documented in the backend (`../supple-ai-backend/docs/account-deletion.md`); this page covers the infrastructure side.
+A user can delete their own account from the mobile app, and admins can delete plain users and themselves from Users; super admins may also delete admins. Another super admin can only be deleted in the console. See [admin roles](admin-roles.md). Either way the backend erases the user's onboarding answers and removes the account from the Cognito user pool. The API contract and what is kept are documented in the backend (`../supple-ai-backend/docs/account-deletion.md`); this page covers the infrastructure side.
 
 ## Permission
 
@@ -10,7 +10,7 @@ The backend instance role has a `DeleteUserPoolUsers` policy statement in `backe
 | ----------------------------- | --------------------------------------------------------- |
 | `cognito-idp:AdminDeleteUser` | Remove an account, with its group memberships, from the pool. |
 
-It's the instance role's only write on the pool. The backend finds the account's username with `ListUsers` (the `ReadUserPool` statement) before deleting it, because federated accounts are named `<provider>_<id>`, not by their email. Adding admins to the `admin` group stays a console task, so a deleted admin who signs up again is an ordinary user until someone adds them back.
+The separate `ManageAdminGroup` statement also permits admin-group add/remove; superadmin membership stays console-only. The backend finds the account's username with `ListUsers` (the `ReadUserPool` statement) before deleting it, because federated accounts are named `<provider>_<id>`, not by their email. Super admins manage the `admin` group from the back office, so a deleted admin who signs up again is an ordinary user until a super admin adds them back.
 
 ## Effects outside the database
 
