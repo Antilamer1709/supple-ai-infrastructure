@@ -1,15 +1,20 @@
 # Admin roles
 
-Terraform creates two empty Cognito groups in `cognito.tf`: `admin` and `superadmin`. Super admin membership is managed only by a person in the Cognito console. The backend treats superadmin as including admin access, so membership in both is unnecessary. Super admins grant or remove ordinary admin membership through the back-office Users screen. Terraform never manages group members.
+`cognito.tf` creates two empty Cognito groups, `admin` and `superadmin`. The backend maps them to its admin and super admin roles by name, and a super admin also gets admin access, so one group is enough for each person. The names must stay exactly as they are. Terraform never manages either group's members:
+
+- **`superadmin`**: a person adds and removes members by hand in the Cognito console (setup step 11 in the README). Nothing else ever changes this group.
+- **`admin`**: super admins make users admins, and remove admin access, on the back office's Users screen; the backend then changes the group.
+
+The backend's own rules (who may do what, the audit entries) are in `../supple-ai-backend/docs/admin-roles.md`.
 
 ## Instance-role permissions
 
-`ReadUserPool` in `backend.tf` grants `ListUsers`, `ListUsersInGroup` and `DescribeUserPool` on the pool ARN. User pages read each role group, so they can distinguish admins and super admins.
+`ReadUserPool` in `backend.tf` grants `ListUsers`, `ListUsersInGroup` and `DescribeUserPool` on the pool ARN. A Users page reads the members of both groups, so it can tell admins from super admins.
 
-`ManageAdminGroup` grants `cognito-idp:AdminAddUserToGroup` and `cognito-idp:AdminRemoveUserFromGroup` on that same pool ARN. IAM offers no group condition key for these actions; it cannot restrict them to the admin group. Backend code names only `admin`, rejects super admin targets and authorizes only super admin callers. Keeping superadmin membership console-only depends on that application boundary.
+`ManageAdminGroup` grants `cognito-idp:AdminAddUserToGroup` and `cognito-idp:AdminRemoveUserFromGroup` on the same pool ARN. IAM has no condition key for the group these actions name, and the pool is their only resource, so the policy can't limit them to `admin`. Keeping `superadmin` console-only therefore depends on the backend: it names only `admin` in these calls, refuses every request that targets a super admin, and lets only super admins make the request.
 
-`DeleteUserPoolUsers` separately grants `AdminDeleteUser` for [account deletion](account-deletion.md). The backend restricts deletion by role; nobody may delete another super admin through the back office, though own-account deletion remains allowed.
+`DeleteUserPoolUsers` grants `AdminDeleteUser` for [account deletion](account-deletion.md). The backend limits who may delete whom by role; another super admin's account can only be deleted in the console.
 
 ## Token lifetime
 
-Both app clients issue access and ID tokens for 60 minutes. Membership changes appear in the next token; an existing access token retains its permissions until expiry. There is no forced sign-out on admin removal. A new admin signs in again to refresh the back-office page's role. Removing an account stops future token refreshes but does not invalidate its existing access token.
+Both app clients issue access and ID tokens for 60 minutes. A membership change shows in the person's next token; an access token already issued keeps its groups until it expires. Nothing signs a removed admin out. A new admin signs in to the back office again to get the admin screens. Deleting an account stops its token refreshes but doesn't invalidate the access token it already has.

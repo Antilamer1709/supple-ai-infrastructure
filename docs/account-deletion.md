@@ -1,16 +1,16 @@
 # Account deletion
 
-A user can delete their own account from the mobile app, and admins can delete plain users and themselves from Users; super admins may also delete admins. Another super admin can only be deleted in the console. See [admin roles](admin-roles.md). Either way the backend erases the user's onboarding answers and removes the account from the Cognito user pool. The API contract and what is kept are documented in the backend (`../supple-ai-backend/docs/account-deletion.md`); this page covers the infrastructure side.
+A user can delete their own account from the mobile app, and administrators can delete accounts from the back office's Users screen, within the role rules in [admin roles](admin-roles.md) (another super admin's account only in the Cognito console). Either way the backend erases the user's onboarding answers and removes the account from the Cognito user pool. The API contract and what is kept are documented in the backend (`../supple-ai-backend/docs/account-deletion.md`); this page covers the infrastructure side.
 
 ## Permission
 
 The backend instance role has a `DeleteUserPoolUsers` policy statement in `backend.tf`, scoped to the application's Cognito pool ARN:
 
-| Permission                    | Purpose                                                   |
-| ----------------------------- | --------------------------------------------------------- |
+| Permission                    | Purpose                                                       |
+| ----------------------------- | ------------------------------------------------------------- |
 | `cognito-idp:AdminDeleteUser` | Remove an account, with its group memberships, from the pool. |
 
-The separate `ManageAdminGroup` statement also permits admin-group add/remove; superadmin membership stays console-only. The backend finds the account's username with `ListUsers` (the `ReadUserPool` statement) before deleting it, because federated accounts are named `<provider>_<id>`, not by their email. Super admins manage the `admin` group from the back office, so a deleted admin who signs up again is an ordinary user until a super admin adds them back.
+The instance role's only other write on the pool is `ManageAdminGroup`, the `admin` group's membership ([admin roles](admin-roles.md)). The backend finds the account's username with `ListUsers` (the `ReadUserPool` statement) before deleting it, because federated accounts are named `<provider>_<id>`, not by their email. Super admins manage the `admin` group from the back office, so a deleted admin who signs up again is an ordinary user until a super admin adds them back.
 
 ## Effects outside the database
 

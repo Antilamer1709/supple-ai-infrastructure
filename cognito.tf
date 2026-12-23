@@ -65,15 +65,17 @@ resource "aws_cognito_user_pool" "main" {
 }
 
 # The backend maps every group to ROLE_<GROUP> and requires ROLE_ADMIN for /api/internal/**,
-# so the name must be exactly "admin"
+# so the name must be exactly "admin". Super admins add and remove its members from the back
+# office (the instance role's ManageAdminGroup statement in backend.tf).
 resource "aws_cognito_user_group" "admin" {
   name         = "admin"
   user_pool_id = aws_cognito_user_pool.main.id
   description  = "Back-office administrators"
 }
 
-# ROLE_SUPERADMIN includes admin access, so the name must be exactly superadmin.
-# Terraform never manages its members; membership is console-only.
+# The backend maps it to ROLE_SUPERADMIN, which includes admin access and alone may change the
+# admin group, so the name must be exactly "superadmin". Terraform never manages its members:
+# a person adds them by hand in the console, and the backend never writes to this group.
 resource "aws_cognito_user_group" "superadmin" {
   name         = "superadmin"
   user_pool_id = aws_cognito_user_pool.main.id

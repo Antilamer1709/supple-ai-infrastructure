@@ -195,7 +195,9 @@ bucket keeps every earlier version for 90 days.
 11. **Make yourself a super admin.** Open `terraform output -raw cloudfront_url`, choose **Sign up**,
     and confirm the emailed code. You'll see "Access Denied" because you're not an admin yet. In
     the AWS console go to Amazon Cognito → User pools → `supple-ai-prod` → Groups → `superadmin` →
-    **Add user to group**. Admin access is included; membership is console-only. Then log out of the app and back in. See [admin roles](docs/admin-roles.md).
+    **Add user to group**. A super admin has admin access too, so `admin` isn't needed. Then log
+    out of the app and back in. Super admins are only ever added here, by hand; other admins you
+    make on the Users screen ([docs/admin-roles.md](docs/admin-roles.md)).
 
 12. **Check the monitoring.** Wait about 15 minutes after the backend deploy, then follow
     [docs/monitoring.md, "After the first apply with monitoring"](docs/monitoring.md#after-the-first-apply-with-monitoring).
@@ -297,7 +299,8 @@ Swagger UI is public, at `<cloudfront_url>/api/swagger-ui.html`. Its server URL 
 "Try it out" calls the same CloudFront address. To call protected endpoints, click **Authorize**
 and paste an access token. To get one, sign in to the app, open the browser's developer tools
 → Application → Session storage → the app's address, and copy `authnResult.access_token`.
-Admin endpoints need a user in the `admin` or `superadmin` group; changing admin membership requires `superadmin`.
+Admin endpoints need a user in the `admin` or `superadmin` group; changing who is an admin
+needs `superadmin`.
 
 ## Google sign-in
 
@@ -324,7 +327,7 @@ unmapped. The app needs no change either way.
 
 The secret is also stored in the Terraform state, which sits in the encrypted, private state
 bucket. A person who signs up with a password and later uses Google with the same email ends up
-as two separate Cognito users, so use the account you actually use for admin or super admin access.
+as two separate Cognito users, so make the account you actually use the admin or super admin.
 
 ## Mobile app
 
@@ -491,12 +494,13 @@ and calls the API as `/api`. In Terraform:
 - **Deleting an account (the app's or the Users screen's) fails with "The user directory is
   unavailable".** Same cause for `cognito-idp:AdminDeleteUser` (the `DeleteUserPoolUsers`
   statement in `backend.tf`). Run `terraform apply`, then delete again.
-- **Making or removing an admin fails with "The user directory is unavailable".** Check the
-  `ManageAdminGroup` statement in `backend.tf` (`AdminAddUserToGroup` / `AdminRemoveUserFromGroup`).
-  Run `terraform apply` to grant the instance role those permissions, then retry.
+- **Making a user an admin or removing admin access fails with "The user directory is
+  unavailable".** Same cause for `cognito-idp:AdminAddUserToGroup` /
+  `AdminRemoveUserFromGroup` (the `ManageAdminGroup` statement in `backend.tf`). Run
+  `terraform apply`, then try again.
 - **The dashboard's "Registered users" tile shows a dash.** Same cause for
-  `cognito-idp:DescribeUserPool`, which the same statement grants; the rest of the dashboard
-  still loads. Run `terraform apply`.
+  `cognito-idp:DescribeUserPool`, which the `ReadUserPool` statement grants; the rest of the
+  dashboard still loads. Run `terraform apply`.
 
 ## Destroying
 
