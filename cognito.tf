@@ -64,7 +64,7 @@ resource "aws_cognito_user_pool" "main" {
   }
 }
 
-# The backend maps every group to ROLE_<GROUP> and requires ROLE_ADMIN for /api/internal/**,
+# The backend grants ROLE_ADMIN to back-office tokens with this group or superadmin,
 # so the name must be exactly "admin". Super admins add and remove its members from the back
 # office (the instance role's ManageAdminGroup statement in backend.tf).
 resource "aws_cognito_user_group" "admin" {

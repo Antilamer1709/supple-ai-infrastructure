@@ -171,19 +171,20 @@ bucket keeps every earlier version for 90 days.
 
    ```bash
    terraform output -raw cognito_issuer_uri   # → frontend oidcIssuerUri, backend issuer-uri default
-   terraform output -raw cognito_client_id    # → frontend clientId
+   terraform output -raw cognito_client_id    # → frontend clientId, backend back-office-client-id default
+   terraform output -raw cognito_mobile_client_id  # → mobile guide, backend mobile-client-id default
    terraform output -raw cognito_domain       # → frontend cognitoDomain (only if you changed the prefix)
    ```
 
    - `../supple-ai-frontend/src/environments/environment.ts`: `oidcIssuerUri` and the `clientId`
      constant.
-   - `../supple-ai-backend/src/main/resources/application.yaml`: the default in
-     `issuer-uri: ${COGNITO_ISSUER_URI:…}` (used for local runs; in production Beanstalk sets
-     `COGNITO_ISSUER_URI` itself).
+   - `../supple-ai-backend/src/main/resources/application.yaml` holds the local defaults
+     for the issuer and both client IDs. Terraform supplies `COGNITO_ISSUER_URI`,
+     `COGNITO_BACKOFFICE_CLIENT_ID` and `COGNITO_MOBILE_CLIENT_ID` to Beanstalk.
    - `../supple-ai-backend/docs/mobile-client.md`: `terraform output -raw cognito_mobile_client_id`
      (see [Mobile app](#mobile-app)).
 
-   Commit these. They change only if the user pool is ever recreated.
+   Commit these values. Refresh them if the pool or either app client is recreated.
 
 10. **Deploy the backend, then the frontend:**
 
@@ -272,6 +273,14 @@ deploy scripts expect the other two repos next to this one:
 
 ## Deploying
 
+Run `terraform fmt -check -recursive`, `terraform validate` and `terraform test` after initialization.
+The tests plan with a mock AWS provider and check the two client IDs and the API origin.
+Before deploying a backend that changes client validation, review the actual Terraform plan.
+Check that the CloudFront API origin still matches the environment CNAME and apply
+the [client settings](docs/admin-roles.md#app-clients) first. Verify both sign-ins
+against the local candidate build as described in the backend README under
+**Verify Cognito before deployment**.
+
 ```bash
 export AWS_PROFILE=healthytech
 
@@ -337,7 +346,8 @@ included) and native sign-in screens (`USER_AUTH` / SRP), with redirects
 `formulated://callback` and `formulated://signout` (the `mobile_url_scheme` local in
 `variables.tf`), 60-minute access/ID tokens and a 90-day refresh token. The developer's guide is
 `../supple-ai-backend/docs/mobile-client.md`, which holds the client's id. If the user pool is ever
-recreated, update the id there from `terraform output -raw cognito_mobile_client_id`.
+recreated or the client replaced, update the id there and the backend's local default
+from `terraform output -raw cognito_mobile_client_id`.
 
 ## Monitoring
 

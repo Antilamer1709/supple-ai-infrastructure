@@ -43,6 +43,9 @@ data "aws_cloudfront_response_headers_policy" "security_headers" {
 locals {
   frontend_origin_id = "frontend-s3"
   backend_origin_id  = "backend-beanstalk"
+  # The back-office callback uses this distribution's domain, and Beanstalk needs
+  # that client's ID. Derive the origin from the fixed cname_prefix to avoid a cycle.
+  backend_cname = "${local.name}.${var.region}.elasticbeanstalk.com"
 }
 
 resource "aws_cloudfront_distribution" "main" {
@@ -64,7 +67,7 @@ resource "aws_cloudfront_distribution" "main" {
   # and the viewer side stays HTTPS. Changes with the load balancer and a custom domain.
   origin {
     origin_id   = local.backend_origin_id
-    domain_name = aws_elastic_beanstalk_environment.backend.cname
+    domain_name = local.backend_cname
 
     custom_origin_config {
       http_port              = 80

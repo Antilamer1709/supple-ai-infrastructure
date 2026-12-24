@@ -7,6 +7,20 @@
 
 The backend's own rules (who may do what, the audit entries) are in `../supple-ai-backend/docs/admin-roles.md`.
 
+## App clients
+
+Both public clients use the same pool. Beanstalk gets `COGNITO_ISSUER_URI` from that pool,
+`COGNITO_BACKOFFICE_CLIENT_ID` from `aws_cognito_user_pool_client.backoffice` and
+`COGNITO_MOBILE_CLIENT_ID` from `aws_cognito_user_pool_client.mobile`. This binds internal
+requests to back-office sign-ins and the secure mobile API to mobile sign-ins. Replacing
+a client updates the matching environment variable without granting any new IAM permissions.
+
+The back-office callback URL uses the CloudFront domain. Reading the origin from the
+Beanstalk resource would create a dependency cycle through that client. CloudFront instead
+uses the [regional Beanstalk hostname](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/customdomains.html)
+derived from the configured prefix and region. A postcondition on the environment checks
+that the assigned hostname matches the origin.
+
 ## Instance-role permissions
 
 `ReadUserPool` in `backend.tf` grants `ListUsers`, `ListUsersInGroup` and `DescribeUserPool` on the pool ARN. A Users page reads the members of both groups, so it can tell admins from super admins.

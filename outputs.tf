@@ -54,12 +54,12 @@ output "cognito_issuer_uri" {
 }
 
 output "cognito_client_id" {
-  description = "Cognito app client ID for the back-office (frontend oidcClientId)."
+  description = "Back-office client ID for the frontend and the backend's COGNITO_BACKOFFICE_CLIENT_ID."
   value       = aws_cognito_user_pool_client.backoffice.id
 }
 
 output "cognito_mobile_client_id" {
-  description = "Cognito app client ID for the mobile app (supple-ai-backend/docs/mobile-client.md)."
+  description = "Mobile app client ID for the mobile guide and the backend's COGNITO_MOBILE_CLIENT_ID."
   value       = aws_cognito_user_pool_client.mobile.id
 }
 

@@ -238,6 +238,8 @@ locals {
     { namespace = "aws:elasticbeanstalk:application:environment", name = "SPRING_DATASOURCE_URL", value = "jdbc:postgresql://${aws_db_instance.main.endpoint}/${aws_db_instance.main.db_name}" },
     { namespace = "aws:elasticbeanstalk:application:environment", name = "SPRING_DATASOURCE_USERNAME", value = aws_db_instance.main.username },
     { namespace = "aws:elasticbeanstalk:application:environment", name = "COGNITO_ISSUER_URI", value = "https://${aws_cognito_user_pool.main.endpoint}" },
+    { namespace = "aws:elasticbeanstalk:application:environment", name = "COGNITO_BACKOFFICE_CLIENT_ID", value = aws_cognito_user_pool_client.backoffice.id },
+    { namespace = "aws:elasticbeanstalk:application:environment", name = "COGNITO_MOBILE_CLIENT_ID", value = aws_cognito_user_pool_client.mobile.id },
     # Catalog images (media.tf). The backend's defaults are the local S3Mock with path-style
     # access, so all four are set here, the real regional S3 endpoint included.
     { namespace = "aws:elasticbeanstalk:application:environment", name = "SUPPLE_MEDIA_BUCKET", value = aws_s3_bucket.media.bucket },
@@ -279,6 +281,11 @@ resource "aws_elastic_beanstalk_environment" "backend" {
   lifecycle {
     # The deploy script changes the version; managed platform updates change the stack
     ignore_changes = [version_label, solution_stack_name]
+
+    postcondition {
+      condition     = self.cname == local.backend_cname
+      error_message = "The Beanstalk CNAME must match the CloudFront API origin (${local.backend_cname})."
+    }
   }
 
   depends_on = [
