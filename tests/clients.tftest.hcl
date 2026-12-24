@@ -59,6 +59,51 @@ run "client_isolation" {
   }
 }
 
+run "cloudfront_routing" {
+  command = plan
+
+  override_resource {
+    target          = aws_cloudfront_function.angular_routes
+    override_during = plan
+    values          = { arn = "arn:aws:cloudfront::123456789012:function/example-test-angular-routes" }
+  }
+
+  assert {
+    condition     = length(aws_cloudfront_distribution.main.custom_error_response) == 0
+    error_message = "Distribution-wide error pages can replace API status codes and problem details with Angular HTML."
+  }
+
+  assert {
+    condition = length(aws_cloudfront_distribution.main.ordered_cache_behavior) == 1 && alltrue([
+      for api in aws_cloudfront_distribution.main.ordered_cache_behavior :
+      api.path_pattern == "/api/*" && api.target_origin_id == local.backend_origin_id &&
+      api.cache_policy_id == data.aws_cloudfront_cache_policy.caching_disabled.id &&
+      api.origin_request_policy_id == data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id &&
+      length(api.function_association) == 0 && length(api.lambda_function_association) == 0
+    ])
+    error_message = "All API and Swagger requests must reach Beanstalk uncached with viewer credentials and no SPA rewrites."
+  }
+
+  assert {
+    condition = (
+      aws_cloudfront_distribution.main.default_root_object == "index.html" &&
+      one(aws_cloudfront_distribution.main.default_cache_behavior).target_origin_id == local.frontend_origin_id &&
+      aws_cloudfront_function.angular_routes.publish &&
+      aws_cloudfront_function.angular_routes.code == file("${path.module}/cloudfront/angular-routes.js") &&
+      one(one(aws_cloudfront_distribution.main.default_cache_behavior).function_association) == {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.angular_routes.arn
+      }
+    )
+    error_message = "The S3 behavior must run the published Angular router before cache lookup."
+  }
+
+  assert {
+    condition     = length(one(aws_cloudfront_distribution.media.default_cache_behavior).function_association) == 0
+    error_message = "Catalog images must bypass the Angular router."
+  }
+}
+
 run "production_configuration" {
   command = plan
 

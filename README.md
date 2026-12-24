@@ -38,7 +38,7 @@ cross-origin without CORS, and the backend builds their URLs from `SUPPLE_MEDIA_
 | `database.tf` | RDS PostgreSQL 16 (`db.t4g.micro`, 20 GiB gp3, encrypted, private, deletion protection, final snapshot); master password managed by RDS in Secrets Manager, with automatic rotation turned off |
 | `cognito.tf` | User pool (email sign-in, self sign-up, deletion protection), `admin` and `superadmin` groups, optional Google provider, the back-office app client (code flow + PKCE), the mobile app client (code flow + PKCE and native sign-in, `formulated://` redirects), Managed Login domain and default branding for both clients |
 | `backend.tf` | Beanstalk application + single-instance environment (Corretto 25, enhanced health, managed platform updates, CloudWatch logs, notifications through the alerts topic), IAM roles (the instance role may read the database secret, the app versions and, for the admin Users screen and the dashboard, the user pool's users and size, delete accounts and manage the admin group, and may publish its own metrics and write catalog images), artifacts bucket for app versions |
-| `frontend.tf` | Private S3 bucket, CloudFront distribution with OAC, `/api/*` routed to Beanstalk, 404 → `index.html` for Angular routes |
+| `frontend.tf` | Private S3 bucket, CloudFront distribution with OAC and a [frontend-only CloudFront Function](docs/request-routing.md) for Angular routes. `/api/*` goes directly to Beanstalk with its errors intact |
 | `media.tf` | Private S3 bucket for catalog images (`ingredients/`, …) and the verification email's logo (`email/`), and its own CloudFront distribution with OAC: stable, unsigned, year-long cached URLs, no custom error responses |
 | `email.tf` | The code email Cognito sends (sign-up, resent code, email change, password reset): Polish HTML template with light/dark designs from `email/`, and its logo uploaded to the media bucket ([docs/verification-email.md](docs/verification-email.md)) |
 | `budget.tf` | Monthly AWS Budget (default $40, measured before credits) with email alerts |
@@ -274,9 +274,22 @@ deploy scripts expect the other two repos next to this one:
 ## Deploying
 
 Run `terraform fmt -check -recursive`, `terraform validate` and `terraform test` after initialization.
-The tests plan with a mock AWS provider and check the client IDs, API origin, login domain, redirects
+The tests plan with a mock AWS provider and check the client IDs, API routing, login domain, redirects
 and required backend configuration. Run `bash tests/deploy-backend-profile.sh` with Python 3
-to verify the deploy script against local stubs.
+to verify the deploy script against local stubs. Run `node --test tests/angular-routes.test.mjs`
+to check the CloudFront Function locally.
+
+**CloudFront routing.** To replace the old 404 fallback, review `terraform plan` for the
+new function and an in-place distribution update that removes the custom error response and
+attaches the function to the default S3 behavior only. Run `terraform apply` and wait for
+CloudFront to finish deploying. Neither application needs a redeploy.
+
+Run `node tests/cloudfront-routing.mjs "$(terraform output -raw cloudfront_url)"` to check
+Angular deep links, the login callback, a missing asset, anonymous access to recommendations
+and a missing public ingredient. Both ingredient requests, including the one with the Angular
+ETag, must return `404 application/problem+json` with matching request IDs. With a mobile
+access token for an account without saved answers, also check
+`GET /api/external/secure/v1/onboarding/recommendations` for the same status and content type.
 
 **Apply the backend configuration first.** Review and apply the Terraform change that sets
 `SPRING_PROFILES_ACTIVE=prod`, then wait for the Beanstalk environment update to finish. Confirm

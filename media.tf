@@ -8,8 +8,7 @@
 # (not the backend); its key changes with its content, like the backend's UUID keys, so the same
 # immutable caching applies.
 #
-# A separate distribution rather than a path on the app's: the app distribution's 404 →
-# index.html rule applies to every path, and its same-origin API setup stays untouched.
+# The separate media distribution keeps immutable files independent of Angular and API routing.
 # The browser loads <img> from another origin without CORS, so the bucket has no CORS rules.
 
 resource "aws_s3_bucket" "media" {

@@ -48,6 +48,14 @@ locals {
   backend_cname = "${local.name}.${var.region}.elasticbeanstalk.com"
 }
 
+resource "aws_cloudfront_function" "angular_routes" {
+  name    = "${local.name}-angular-routes"
+  runtime = "cloudfront-js-2.0"
+  comment = "Serve the Angular entry point for frontend routes"
+  publish = true
+  code    = file("${path.module}/cloudfront/angular-routes.js")
+}
+
 resource "aws_cloudfront_distribution" "main" {
   enabled             = true
   comment             = "${local.name}: Angular app from S3, /api/* to Beanstalk"
@@ -85,9 +93,16 @@ resource "aws_cloudfront_distribution" "main" {
     compress                   = true
     cache_policy_id            = data.aws_cloudfront_cache_policy.caching_optimized.id
     response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security_headers.id
+
+    # Rewrite Angular routes before cache lookup, only for the S3 behavior.
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.angular_routes.arn
+    }
   }
 
-  # API and Swagger UI (/api/swagger-ui.html): never cached
+  # API and Swagger UI (/api/swagger-ui.html): never cached. Custom error responses
+  # apply to every origin, so keep SPA routing out of the distribution's error handling.
   ordered_cache_behavior {
     path_pattern               = "/api/*"
     target_origin_id           = local.backend_origin_id
@@ -98,17 +113,6 @@ resource "aws_cloudfront_distribution" "main" {
     cache_policy_id            = data.aws_cloudfront_cache_policy.caching_disabled.id
     origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
     response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security_headers.id
-  }
-
-  # Opening or refreshing an Angular route (/main/products) asks S3 for a file that doesn't
-  # exist; answer with index.html so Angular shows the page. This rule applies to the whole
-  # distribution, so only 404 is caught: the backend's 403s pass through untouched, and its
-  # only 404 (GET of one entry by an unknown id) isn't used by the app.
-  custom_error_response {
-    error_code            = 404
-    response_code         = 200
-    response_page_path    = "/index.html"
-    error_caching_min_ttl = 10
   }
 
   restrictions {
@@ -140,9 +144,8 @@ data "aws_iam_policy_document" "frontend_bucket" {
     }
   }
 
-  # With list permission S3 answers 404 instead of 403 for a missing file, which the
-  # 404 → index.html rule above relies on. The default root object keeps "/" from
-  # returning a listing; the bucket only holds the public app files anyway.
+  # Let S3 return a real 404 for missing static assets. The default root object
+  # keeps "/" from returning a listing.
   statement {
     sid       = "CloudFrontListForRealNotFound"
     actions   = ["s3:ListBucket"]
