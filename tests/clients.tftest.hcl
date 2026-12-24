@@ -59,6 +59,53 @@ run "client_isolation" {
   }
 }
 
+run "production_configuration" {
+  command = plan
+
+  assert {
+    condition = [
+      for setting in local.beanstalk_settings : setting.namespace if setting.name == "SPRING_PROFILES_ACTIVE"
+      ] == ["aws:elasticbeanstalk:application:environment"] && [
+      for setting in local.beanstalk_settings : setting.value if setting.name == "SPRING_PROFILES_ACTIVE"
+    ] == ["prod"]
+    error_message = "Beanstalk must set exactly one SPRING_PROFILES_ACTIVE=prod application environment variable."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in [
+        "SPRING_DATASOURCE_URL",
+        "SPRING_DATASOURCE_USERNAME",
+        "COGNITO_ISSUER_URI",
+        "COGNITO_DOMAIN",
+        "COGNITO_BACKOFFICE_CLIENT_ID",
+        "COGNITO_MOBILE_CLIENT_ID",
+        "SUPPLE_MEDIA_BUCKET",
+        "SUPPLE_MEDIA_BASE_URL",
+        "SUPPLE_MEDIA_ENDPOINT",
+        "SUPPLE_MEDIA_PATH_STYLE_ACCESS",
+        ] : [
+        for setting in local.beanstalk_settings : setting.namespace if setting.name == name
+      ] == ["aws:elasticbeanstalk:application:environment"]
+    ])
+    error_message = "Beanstalk must set each required production variable exactly once in the application environment."
+  }
+
+  assert {
+    condition = [
+      for setting in local.beanstalk_settings : setting.namespace if setting.name == "SPRING_DATASOURCE_PASSWORD"
+    ] == ["aws:elasticbeanstalk:application:environmentsecrets"]
+    error_message = "Beanstalk must inject SPRING_DATASOURCE_PASSWORD once from the secret namespace."
+  }
+
+  assert {
+    condition = [
+      for setting in local.beanstalk_settings : setting.value if setting.name == "SUPPLE_MEDIA_PATH_STYLE_ACCESS"
+    ] == ["false"]
+    error_message = "The production media client must use virtual-hosted style addressing."
+  }
+}
+
 run "reject_unexpected_beanstalk_cname" {
   command = plan
 

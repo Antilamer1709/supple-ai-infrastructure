@@ -274,7 +274,16 @@ deploy scripts expect the other two repos next to this one:
 ## Deploying
 
 Run `terraform fmt -check -recursive`, `terraform validate` and `terraform test` after initialization.
-The tests plan with a mock AWS provider and check the client IDs, API origin, login domain and redirects.
+The tests plan with a mock AWS provider and check the client IDs, API origin, login domain, redirects
+and required backend configuration. Run `bash tests/deploy-backend-profile.sh` with Python 3
+to verify the deploy script against local stubs.
+
+**Apply the backend configuration first.** Review and apply the Terraform change that sets
+`SPRING_PROFILES_ACTIVE=prod`, then wait for the Beanstalk environment update to finish. Confirm
+the deployed environment has the profile set to exactly `prod`. The deploying identity needs
+`elasticbeanstalk:DescribeConfigurationSettings` on the target environment. See
+[production backend configuration](docs/backend-configuration.md).
+
 Before deploying a backend that changes client validation, review the actual Terraform plan.
 Check that the CloudFront API origin still matches the environment CNAME and apply
 the [client settings](docs/admin-roles.md#app-clients) first. Verify both sign-ins
@@ -299,11 +308,15 @@ SKIP_TESTS=1 scripts/deploy-backend.sh  # same, without the test suite
 scripts/deploy-frontend.sh              # build, upload, invalidate CloudFront
 ```
 
-- **Backend.** Runs `./mvnw -B clean package` and uploads the JAR to the artifacts bucket. It
+- **Backend.** Runs `./mvnw -B clean package` and checks the currently deployed Beanstalk
+  configuration before uploading the JAR to the artifacts bucket. The check also runs with
+  `SKIP_TESTS=1`. It requires exactly one `SPRING_PROFILES_ACTIVE=prod` entry in the application
+  environment namespace and ignores pending and failed drafts. The script
   then creates a Beanstalk application version labelled `<UTC timestamp>-<git sha>` (`-dirty`
   for uncommitted changes) and deploys it. It waits until the environment is ready and fails if
   Beanstalk rolled back. Deploys replace the app in place, so the API is down for about a minute.
   Beanstalk keeps the last 10 versions; roll back by deploying an older one in the console.
+  After the rollout, check instance health at `/actuator/health` and review the application logs.
 - **Frontend.** Runs `npm ci && npm run build` and refuses to deploy a build whose Cognito IDs
   don't match `terraform output`. It uploads the hashed JS/CSS first (cached for a year), then
   `index.html` with `Cache-Control: no-cache`, then removes files the new build no longer has. It
@@ -467,6 +480,18 @@ and calls the API as `/api`. In Terraform:
 5. Optionally do the same for `aws_cloudfront_distribution.media` (say `media.example.com`; one
    certificate can list both names) and point `SUPPLE_MEDIA_BASE_URL` in `backend.tf` at it.
    The database stores image keys, not URLs, so existing images move to the new address.
+
+## Troubleshooting backend startup and deployment
+
+- **Backend deployment stops at the profile check.** Verify the deployed environment's
+  `SPRING_PROFILES_ACTIVE` is exactly `prod`. Apply the reviewed Terraform configuration first,
+  wait for Beanstalk to finish updating, then retry. For a failed lookup, check the deploying
+  identity's `elasticbeanstalk:DescribeConfigurationSettings` permission and the application and
+  environment names in Terraform's outputs.
+- **The backend logs `Invalid production configuration`.** Use the variable names in the error
+  to restore the required settings or fix the RDS password injection, then retry and check health
+  and logs. If needed, roll back to the previous application version. Keep `SPRING_PROFILES_ACTIVE=prod`
+  in place during recovery.
 
 ## Troubleshooting the first apply
 

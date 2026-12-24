@@ -233,8 +233,9 @@ locals {
     { namespace = "aws:elasticbeanstalk:cloudwatch:logs", name = "RetentionInDays", value = "30" },
     { namespace = "aws:elasticbeanstalk:cloudwatch:logs", name = "DeleteOnTerminate", value = "true" },
 
-    # Environment variables read by application.yaml
+    # The prod profile requires the explicit service settings below.
     { namespace = "aws:elasticbeanstalk:application:environment", name = "SERVER_PORT", value = "5000" },
+    { namespace = "aws:elasticbeanstalk:application:environment", name = "SPRING_PROFILES_ACTIVE", value = "prod" },
     { namespace = "aws:elasticbeanstalk:application:environment", name = "SPRING_DATASOURCE_URL", value = "jdbc:postgresql://${aws_db_instance.main.endpoint}/${aws_db_instance.main.db_name}" },
     { namespace = "aws:elasticbeanstalk:application:environment", name = "SPRING_DATASOURCE_USERNAME", value = aws_db_instance.main.username },
     { namespace = "aws:elasticbeanstalk:application:environment", name = "COGNITO_ISSUER_URI", value = "https://${aws_cognito_user_pool.main.endpoint}" },

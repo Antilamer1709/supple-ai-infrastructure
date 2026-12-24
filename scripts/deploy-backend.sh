@@ -46,6 +46,23 @@ if [[ -n "$(git status --porcelain)" ]]; then
 fi
 KEY="backend/${LABEL}.jar"
 
+PROFILE_QUERY="ConfigurationSettings[?DeploymentStatus=='deployed'].OptionSettings[] | [?Namespace=='aws:elasticbeanstalk:application:environment' && OptionName=='SPRING_PROFILES_ACTIVE'].Value"
+if ! DEPLOYED_PROFILES="$(aws elasticbeanstalk describe-configuration-settings --region "$REGION" \
+    --application-name "$APP_NAME" --environment-name "$ENV_NAME" \
+    --query "$PROFILE_QUERY" --output json --no-cli-pager --no-cli-auto-prompt 2>/dev/null)"; then
+  echo "error: could not verify deployed SPRING_PROFILES_ACTIVE=prod for $ENV_NAME." >&2
+  echo "Check the deploying identity's elasticbeanstalk:DescribeConfigurationSettings access, apply the reviewed Terraform change first, and wait for the environment update." >&2
+  exit 1
+fi
+
+# Match a single JSON string in the result array, preserving blanks and duplicate values.
+SINGLE_PROD='^[[:space:]]*\[[[:space:]]*"prod"[[:space:]]*\][[:space:]]*$'
+if [[ ! "$DEPLOYED_PROFILES" =~ $SINGLE_PROD ]]; then
+  echo "error: $ENV_NAME must have exactly one deployed SPRING_PROFILES_ACTIVE setting with value prod in the application environment." >&2
+  echo "Apply the reviewed Terraform change first and wait for the environment update before retrying." >&2
+  exit 1
+fi
+
 echo "==> Uploading $JAR to s3://$BUCKET/$KEY"
 aws s3 cp "$JAR" "s3://$BUCKET/$KEY" --region "$REGION"
 
