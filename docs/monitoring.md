@@ -41,7 +41,22 @@ reason the instance moved from 1 GiB to 2 GiB). The cause disappears once health
 | CloudFront metrics | The dashboard's last graph (the app and API distribution), or switch to us-east-1 → All metrics → `CloudFront` → Per-Distribution Metrics, which also lists the media distribution |
 | Logs | CloudWatch → Logs → **Log Analytics** for queries and the saved queries, **Log Management** for the log groups ("Where to click" below) |
 | Health and events | Elastic Beanstalk → `supple-ai-prod-backend` → Health, Events |
-| Every JVM meter | `/actuator/metrics` isn't reachable through CloudFront. Open a Session Manager shell on the instance (README, "Operations") and run `curl -s localhost:5000/actuator/metrics` |
+| Application health | Super admins can check database connectivity and app server disk space in the back office. For the overall status on the instance, use [Session Manager](../README.md#operations) and run `curl -i http://localhost:5000/actuator/health`. |
+
+### Application health
+
+The single-instance environment uses enhanced health reporting without a load balancer.
+The configured `GET /actuator/health` remains available without credentials for an instance
+check or a future load balancer. It returns only the overall status, with HTTP 200 for
+`UP` and 503 for `DOWN` or `OUT_OF_SERVICE`.
+
+The distribution routes only `/api/*` to Beanstalk. The [super-admin check](../../supple-ai-backend/docs/dashboard.md#system-health)
+uses that route and requires no additional AWS permissions. If the app cannot respond,
+use Beanstalk Health and Events, the CloudWatch dashboard and the logs below.
+
+The backend pushes the three application gauges directly to CloudWatch every minute.
+Neither the alarms nor the dashboard scrape Actuator. HTTP access to `/actuator/metrics`
+and `/actuator/info` is disabled even on the instance.
 
 ### Metrics
 
