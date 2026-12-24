@@ -15,8 +15,15 @@ Both public clients use the same pool. Beanstalk gets `COGNITO_ISSUER_URI` from 
 requests to back-office sign-ins and the secure mobile API to mobile sign-ins. Replacing
 a client updates the matching environment variable without granting any new IAM permissions.
 
-The back-office callback URL uses the CloudFront domain. Reading the origin from the
-Beanstalk resource would create a dependency cycle through that client. CloudFront instead
+Both clients allow the Swagger authorization-code callback at
+`/api/swagger-ui/oauth2-redirect.html` on the HTTPS application origin and on
+`http://localhost:5000` for local Cognito testing. The existing Angular and native mobile
+callbacks and sign-out URLs remain in place. The `mobile_redirect_urls` output contains
+only the native redirects. Beanstalk receives the Managed Login base URL as `COGNITO_DOMAIN`
+for browser sign-in. The separate `COGNITO_ISSUER_URI` identifies the pool that signs tokens.
+
+Both clients now depend on the CloudFront domain for callbacks. Reading the API origin
+from the Beanstalk resource would create a dependency cycle through either client. CloudFront instead
 uses the [regional Beanstalk hostname](https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/customdomains.html)
 derived from the configured prefix and region. A postcondition on the environment checks
 that the assigned hostname matches the origin.

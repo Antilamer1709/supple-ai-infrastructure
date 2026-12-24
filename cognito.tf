@@ -1,5 +1,12 @@
 locals {
   google_enabled = var.google_client_id != "" && var.google_client_secret != ""
+  cognito_domain = "https://${aws_cognito_user_pool_domain.main.domain}.auth.${var.region}.amazoncognito.com"
+
+  mobile_callback_url = "${local.mobile_url_scheme}://callback"
+  swagger_callbacks = [
+    "${local.app_url}/api/swagger-ui/oauth2-redirect.html",
+    "http://localhost:5000/api/swagger-ui/oauth2-redirect.html",
+  ]
 }
 
 # One pool for admins and regular users. Anyone can sign up; superadmin membership
@@ -128,7 +135,7 @@ resource "aws_cognito_user_pool_client" "backoffice" {
   allowed_oauth_scopes         = ["phone", "openid", "email", "profile"]
   supported_identity_providers = concat(["COGNITO"], aws_cognito_identity_provider.google[*].provider_name)
 
-  callback_urls = ["${local.app_url}/callback", "${local.local_dev_url}/callback"]
+  callback_urls = concat(["${local.app_url}/callback", "${local.local_dev_url}/callback"], local.swagger_callbacks)
   logout_urls   = [local.app_url, local.local_dev_url]
 
   explicit_auth_flows           = ["ALLOW_USER_AUTH", "ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
@@ -159,7 +166,7 @@ resource "aws_cognito_user_pool_client" "mobile" {
   allowed_oauth_scopes                 = ["phone", "openid", "email", "profile"]
   supported_identity_providers         = concat(["COGNITO"], aws_cognito_identity_provider.google[*].provider_name)
 
-  callback_urls = ["${local.mobile_url_scheme}://callback"]
+  callback_urls = concat([local.mobile_callback_url], local.swagger_callbacks)
   logout_urls   = ["${local.mobile_url_scheme}://signout"]
 
   explicit_auth_flows           = ["ALLOW_USER_AUTH", "ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]

@@ -173,14 +173,14 @@ bucket keeps every earlier version for 90 days.
    terraform output -raw cognito_issuer_uri   # → frontend oidcIssuerUri, backend issuer-uri default
    terraform output -raw cognito_client_id    # → frontend clientId, backend back-office-client-id default
    terraform output -raw cognito_mobile_client_id  # → mobile guide, backend mobile-client-id default
-   terraform output -raw cognito_domain       # → frontend cognitoDomain (only if you changed the prefix)
+   terraform output -raw cognito_domain       # → frontend cognitoDomain, backend Managed Login domain default
    ```
 
    - `../supple-ai-frontend/src/environments/environment.ts`: `oidcIssuerUri` and the `clientId`
      constant.
    - `../supple-ai-backend/src/main/resources/application.yaml` holds the local defaults
-     for the issuer and both client IDs. Terraform supplies `COGNITO_ISSUER_URI`,
-     `COGNITO_BACKOFFICE_CLIENT_ID` and `COGNITO_MOBILE_CLIENT_ID` to Beanstalk.
+     for the issuer, Managed Login domain and both client IDs. Terraform supplies `COGNITO_ISSUER_URI`,
+     `COGNITO_DOMAIN`, `COGNITO_BACKOFFICE_CLIENT_ID` and `COGNITO_MOBILE_CLIENT_ID` to Beanstalk.
    - `../supple-ai-backend/docs/mobile-client.md`: `terraform output -raw cognito_mobile_client_id`
      (see [Mobile app](#mobile-app)).
 
@@ -274,12 +274,22 @@ deploy scripts expect the other two repos next to this one:
 ## Deploying
 
 Run `terraform fmt -check -recursive`, `terraform validate` and `terraform test` after initialization.
-The tests plan with a mock AWS provider and check the two client IDs and the API origin.
+The tests plan with a mock AWS provider and check the client IDs, API origin, login domain and redirects.
 Before deploying a backend that changes client validation, review the actual Terraform plan.
 Check that the CloudFront API origin still matches the environment CNAME and apply
 the [client settings](docs/admin-roles.md#app-clients) first. Verify both sign-ins
 against the local candidate build as described in the backend README under
 **Verify Cognito before deployment**.
+
+For Swagger sign-in, confirm that the plan adds the [Swagger callbacks](docs/admin-roles.md#app-clients)
+to both existing app clients and supplies `COGNITO_DOMAIN` to Beanstalk. Apply these
+settings before using the new **Authorize** flow, including on localhost. After deploying,
+open `<cloudfront_url>/api/swagger-ui.html` and verify **internal** and **external-secure**
+separately with read-only requests. Both clients must keep their existing application
+callbacks and logout URLs. The two Swagger callbacks are exact URLs. Local Cognito
+sign-in trusts the process serving port 5000 on the developer's machine. Only use it
+on a trusted device and restrict access to proxy logs that may record authorization
+codes in callback query strings.
 
 ```bash
 export AWS_PROFILE=healthytech
@@ -451,7 +461,8 @@ and calls the API as `/api`. In Terraform:
    `viewer_certificate` at the certificate (`ssl_support_method = "sni-only"`,
    `minimum_protocol_version = "TLSv1.2_2021"`).
 3. Point `local.app_url` at the domain, or add it to `callback_urls`/`logout_urls` in
-   `cognito.tf` next to the CloudFront address.
+   `cognito.tf` next to the CloudFront address. If keeping both domains, include the new
+   origin in `local.swagger_callbacks` for both clients.
 4. Create a DNS record (Route 53 alias, or a CNAME at your DNS provider) to the distribution.
 5. Optionally do the same for `aws_cloudfront_distribution.media` (say `media.example.com`; one
    certificate can list both names) and point `SUPPLE_MEDIA_BASE_URL` in `backend.tf` at it.

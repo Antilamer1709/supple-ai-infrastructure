@@ -9,12 +9,13 @@ mock_provider "aws" {
 }
 
 variables {
-  alert_emails         = ["test@example.org"]
-  google_client_id     = ""
-  google_client_secret = ""
-  project              = "example"
-  environment          = "test"
-  region               = "eu-north-1"
+  cognito_domain_prefix = "example-login"
+  alert_emails          = ["test@example.org"]
+  google_client_id      = ""
+  google_client_secret  = ""
+  project               = "example"
+  environment           = "test"
+  region                = "eu-north-1"
 }
 
 override_resource {
@@ -71,4 +72,46 @@ run "reject_unexpected_beanstalk_cname" {
   }
 
   expect_failures = [aws_elastic_beanstalk_environment.backend]
+}
+
+run "public_oauth_clients" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for client in [aws_cognito_user_pool_client.backoffice, aws_cognito_user_pool_client.mobile] :
+      !client.generate_secret && client.allowed_oauth_flows_user_pool_client &&
+      client.allowed_oauth_flows == toset(["code"]) && contains(client.allowed_oauth_scopes, "openid")
+    ])
+    error_message = "Both clients must be public and allow only the OAuth authorization code flow."
+  }
+
+  assert {
+    condition = aws_cognito_user_pool_client.backoffice.callback_urls == toset([
+      "https://app.example.org/callback",
+      "http://localhost:4200/callback",
+      "https://app.example.org/api/swagger-ui/oauth2-redirect.html",
+      "http://localhost:5000/api/swagger-ui/oauth2-redirect.html",
+      ]) && aws_cognito_user_pool_client.mobile.callback_urls == toset([
+      "formulated://callback",
+      "https://app.example.org/api/swagger-ui/oauth2-redirect.html",
+      "http://localhost:5000/api/swagger-ui/oauth2-redirect.html",
+    ])
+    error_message = "Keep exact Swagger redirects and each application's own callback."
+  }
+
+  assert {
+    condition = output.mobile_redirect_urls == {
+      callback = "formulated://callback"
+      signout  = "formulated://signout"
+    } && aws_cognito_user_pool_client.backoffice.logout_urls == toset(["https://app.example.org", "http://localhost:4200"])
+    error_message = "Swagger must not change sign-out URLs or the native mobile output."
+  }
+
+  assert {
+    condition = output.cognito_domain == "https://example-login.auth.eu-north-1.amazoncognito.com" && one([
+      for setting in local.beanstalk_settings : setting.value if setting.name == "COGNITO_DOMAIN"
+    ]) == output.cognito_domain
+    error_message = "Swagger and the frontend must use the same Managed Login domain."
+  }
 }

@@ -43,8 +43,8 @@ data "aws_cloudfront_response_headers_policy" "security_headers" {
 locals {
   frontend_origin_id = "frontend-s3"
   backend_origin_id  = "backend-beanstalk"
-  # The back-office callback uses this distribution's domain, and Beanstalk needs
-  # that client's ID. Derive the origin from the fixed cname_prefix to avoid a cycle.
+  # Both clients use this distribution's domain for callbacks, and Beanstalk needs
+  # both client IDs. Derive the origin from the fixed cname_prefix to avoid a cycle.
   backend_cname = "${local.name}.${var.region}.elasticbeanstalk.com"
 }
 

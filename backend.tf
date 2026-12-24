@@ -238,6 +238,7 @@ locals {
     { namespace = "aws:elasticbeanstalk:application:environment", name = "SPRING_DATASOURCE_URL", value = "jdbc:postgresql://${aws_db_instance.main.endpoint}/${aws_db_instance.main.db_name}" },
     { namespace = "aws:elasticbeanstalk:application:environment", name = "SPRING_DATASOURCE_USERNAME", value = aws_db_instance.main.username },
     { namespace = "aws:elasticbeanstalk:application:environment", name = "COGNITO_ISSUER_URI", value = "https://${aws_cognito_user_pool.main.endpoint}" },
+    { namespace = "aws:elasticbeanstalk:application:environment", name = "COGNITO_DOMAIN", value = local.cognito_domain },
     { namespace = "aws:elasticbeanstalk:application:environment", name = "COGNITO_BACKOFFICE_CLIENT_ID", value = aws_cognito_user_pool_client.backoffice.id },
     { namespace = "aws:elasticbeanstalk:application:environment", name = "COGNITO_MOBILE_CLIENT_ID", value = aws_cognito_user_pool_client.mobile.id },
     # Catalog images (media.tf). The backend's defaults are the local S3Mock with path-style
